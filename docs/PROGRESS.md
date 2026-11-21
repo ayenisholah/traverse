@@ -1,6 +1,6 @@
 # Progress
 
-**Updated:** 2026-11-19
+**Updated:** 2026-11-21
 
 Read this first. It says what's done, what's in progress and what's left, so any agent can resume after a session ends unexpectedly. Update it in the same commit as the work.
 
@@ -78,7 +78,7 @@ Traverse is built on WunderGraph Cosmo and helps frontend developers explore a f
 
 ## In progress
 
-Nothing. M6 is built locally (owner, 2026-11-19): `feat/network-stack`, `feat/data-stack` and `feat/edge-stack` are merged, and nothing is deployed. [The M6 plan](plans/m6-network-data-edge.md) has the staging runbook. M5 is built locally and merged, and what's left of it needs AWS (below). The release pull request holds M4 and M5's changes; ask the owner before merging it.
+M7, services on staging, built locally (owner, 2026-11-21). [The M7 plan](plans/m7-services.md) has the branches, the local exit checks and the staging runbook. Images come from the project's own ECR repositories, pinned by digest (ADR 0025). `docs/m7-plan` records the plan; `feat/graph-service-construct` is next. M6 is built locally and merged, and nothing is deployed. The release pull request holds M4 and M5's changes; ask the owner before merging it.
 
 ## Next
 
@@ -87,7 +87,7 @@ In order:
 1. Ask the owner about the open release pull request, which publishes M4, M5 and M6.
 2. Ask the owner to confirm the budget amounts and the MFA choice (notes below).
 3. Once account setup is done, and with the owner's approval: deploy staging by the M6 runbook, then M4's Cognito proof against the deployed pool, and M5's real-model evaluation (`scripts/eval-assistant.ts`, planned), U-19, U-25 and the task role's Bedrock permission (GR-15).
-4. M7, services on staging, which builds on M6's stacks.
+4. M7's branches in the plan's order, then its staging deployment once M6's is done.
 5. Set aside by the owner on 2026-11-06: three frontend developers trying Traverse on their own repositories, for `docs/USER_FEEDBACK.md`. It's the last M1 exit item, and only the owner can arrange it.
 
 ## Blocked
@@ -98,6 +98,7 @@ In order:
 
 ## Notes for the next session
 
+- **The approved run for M7** (owner, 2026-11-21): build M7 locally, as M4 to M6 were. Build and run the images in Docker, and prove the stacks by synthesis, cdk-nag and assertions. Deploy, push and publish nothing. Each service runs from its own ECR repository by digest, passed in at deploy time, never by tag (ADR 0025). There are four subgraphs, not three as the plan first said.
 - **Owner decisions the edge stack leaves open:** the account's budget amounts in `infra/src/config.ts` ($750 a month, $70 of it for Bedrock) are placeholders to confirm before the first deployment; whether the WAF may keep the address of a blocked request for 30 days, which GR-4 counts as personal data (ADR 0024); MFA is offered, not required, which the owner may change; and threat protection needs Cognito's Plus plan, which costs per user.
 - **For M7, from the edge stack:** the HTTPS listener answers 404 until services are added as its targets. `EdgeStack.userPool`'s client is the web server's: its ID and secret become `AUTH_CLIENT_ID` and `AUTH_CLIENT_SECRET`, the managed login domain `AUTH_DOMAIN_URL`, and `https://<RouterDomainName>` `AUTH_RESOURCE`. Budgets need an account that can use us-east-1 as well as eu-north-1 (U-7). `next start` keeps Node's 5-second keep-alive, below the load balancer's 55 seconds, which gives intermittent 502s: raise it past 55 with `--keepAliveTimeout`. Keep web-to-router traffic private: through the public router's host name, every server call would come from the NAT addresses and meet the WAF's per-address limit.
 - **For M7, from the data stack:** services join `DataStack.clients` to reach Postgres (5432) and Valkey (6379); nothing else can. The workspace subgraph needs AWS's RDS CA bundle in its image, named by `NODE_EXTRA_CA_CERTS`, and `sslmode=verify-full` (A-22). The database login and the Valkey AUTH token aren't rotated yet: rotation is accepted in `infra/src/nag-suppressions.ts` until the services read both from Secrets Manager, so add rotation and remove those two entries then. Cross-stack references are `weak` (A-23), so the network and data stacks have termination protection. The first deployment must confirm three things synthesis can't: `Fn::GetStackOutput`, Valkey created with TLS `required`, and RDS writing into CDK's log groups (U-24). A new kind of store needs a rule in `STORE_RULES` in `infra/src/guardrails.ts`, or it fails.
